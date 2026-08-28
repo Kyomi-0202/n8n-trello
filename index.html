@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pedido de Comissão de Arte</title>
+  <style>
+    :root {
+      --bg: #0f0d1a; --card: #1b1830; --accent: #8b5cf6; --accent-2: #38bdf8;
+      --text: #e8e6f0; --muted: #a6a0c0; --border: #2e2a45; --ok: #22c55e; --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, #241f3d 0%, var(--bg) 55%);
+      color: var(--text); min-height: 100vh; display: flex; align-items: center;
+      justify-content: center; padding: 24px;
+    }
+    .card {
+      width: 100%; max-width: 640px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    }
+    h1 {
+      margin: 0 0 4px; font-size: 26px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    p.sub { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+    label { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    input, textarea, select {
+      width: 100%; padding: 11px 13px; background: #14121f; border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text); font-size: 14px; font-family: inherit; transition: border-color .15s;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 80px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    button {
+      margin-top: 24px; width: 100%; padding: 13px; border: none; border-radius: 10px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity .15s, transform .05s;
+    }
+    button:hover { opacity: .92; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .status { margin-top: 18px; padding: 14px 16px; border-radius: 10px; font-size: 14px; display: none; }
+    .status.ok { display: block; background: rgba(34,197,94,.12); border: 1px solid var(--ok); color: #b6f0c8; }
+    .status.err { display: block; background: rgba(239,68,68,.12); border: 1px solid var(--err); color: #f8c1c1; }
+    .status a { color: var(--accent-2); font-weight: 700; }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } .card { padding: 22px; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Pedido de Comissão de Arte</h1>
+    <p class="sub">Preencha os detalhes do seu pedido. Ele será organizado e adicionado ao nosso quadro automaticamente.</p>
+    <form id="form">
+      <div class="row">
+        <div><label for="name">Nome *</label><input id="name" name="name" required placeholder="Seu nome" /></div>
+        <div><label for="email">E-mail *</label><input id="email" name="email" type="email" required placeholder="voce@email.com" /></div>
+      </div>
+      <label for="tipo_de_arte">Tipo de arte *</label>
+      <input id="tipo_de_arte" name="tipo_de_arte" required placeholder="Ex.: Ilustração de personagem, Logo, Emote..." />
+      <label for="descricao">Descrição do pedido *</label>
+      <textarea id="descricao" name="descricao" required placeholder="Descreva o que você deseja com o máximo de detalhes."></textarea>
+      <label for="referencias">Referências (links)</label>
+      <textarea id="referencias" name="referencias" placeholder="Cole links de imagens ou referências, um por linha."></textarea>
+      <div class="row">
+        <div><label for="prazo">Prazo</label><input id="prazo" name="prazo" placeholder="Ex.: 2 semanas" /></div>
+        <div><label for="orcamento">Orçamento</label><input id="orcamento" name="orcamento" placeholder="Ex.: R$ 500" /></div>
+      </div>
+      <label for="observacoes">Observações</label>
+      <textarea id="observacoes" name="observacoes" placeholder="Preferências de cor, estilo, detalhes extras..."></textarea>
+      <button type="submit" id="submitBtn">Enviar pedido</button>
+    </form>
+    <div class="status" id="status"></div>
+  </div>
+  <script>
+    const WEBHOOK_URL = "https://mlivia.app.n8n.cloud/webhook/a76ee859-5d75-4544-8557-db190b2dc1c5";
+    const form = document.getElementById("form");
+    const statusEl = document.getElementById("status");
+    const btn = document.getElementById("submitBtn");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusEl.className = "status"; statusEl.style.display = "none";
+      const data = Object.fromEntries(new FormData(form).entries());
+      btn.disabled = true; btn.textContent = "Enviando...";
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        let payload = {};
+        try { payload = await res.json(); } catch (_) {}
+        const link = payload.cartao_url ? ` <a href="${payload.cartao_url}" target="_blank" rel="noopener">Ver cartão</a>` : "";
+        statusEl.className = "status ok";
+        statusEl.innerHTML = (payload.mensagem || "Pedido enviado com sucesso!") + link;
+        form.reset();
+      } catch (err) {
+        statusEl.className = "status err";
+        statusEl.textContent = "Erro ao enviar o pedido: " + err.message + ". Verifique se o workflow está ativo.";
+      } finally {
+        btn.disabled = false; btn.textContent = "Enviar pedido";
+      }
+    });
+  </script>
+</body>
+</html>
